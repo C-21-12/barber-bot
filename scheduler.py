@@ -11,7 +11,8 @@ from apscheduler.triggers.cron import CronTrigger
 
 import database as db
 import keyboards as kb
-from config import ADMIN_IDS, TIMEZONE, BROADCAST_DELAY
+from backup import send_backup
+from config import ADMIN_IDS, TIMEZONE, BROADCAST_DELAY, BACKUP_HOUR, BACKUP_MINUTE
 from utils import now
 
 logger = logging.getLogger(__name__)
@@ -132,6 +133,18 @@ def setup_scheduler(bot: Bot) -> AsyncIOScheduler:
         args=[bot],
         id="monthly_analytics",
         replace_existing=True
+    )
+
+    # Щодня ввечері — бекап бази адмінам у Telegram.
+    # misfire_grace_time: якщо бот саме перезапускався, бекап все одно зробиться
+    # протягом години, а не пропуститься до наступного дня.
+    scheduler.add_job(
+        send_backup,
+        CronTrigger(hour=BACKUP_HOUR, minute=BACKUP_MINUTE, timezone=TIMEZONE),
+        args=[bot, ADMIN_IDS, "(щоденний)"],
+        id="daily_backup",
+        replace_existing=True,
+        misfire_grace_time=3600,
     )
 
     return scheduler

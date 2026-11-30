@@ -11,6 +11,7 @@ from aiogram.types import Message, CallbackQuery
 
 import database as db
 import keyboards as kb
+from backup import send_backup
 from config import ADMIN_IDS, BROADCAST_DELAY
 from states import SetPrice, ManualBooking, Broadcast
 from utils import esc, now, parse_int, today_str
@@ -79,6 +80,19 @@ async def admin_cancel_any(message: Message, state: FSMContext):
         return
     await state.clear()
     await message.answer("Дію скасовано.", reply_markup=kb.admin_main_menu())
+
+
+# ---------- БЕКАП БАЗИ ----------
+# Стоїть вище за покрокові діалоги: кнопка спрацьовує в будь-який момент
+# і скидає незавершений діалог, щоб її текст не сприйнявся як ім'я чи ціна.
+
+@router.message(StateFilter("*"), F.text == "📦 Бекап бази")
+async def admin_backup(message: Message, state: FSMContext, bot: Bot):
+    await state.clear()
+    await message.answer("📦 Готую бекап…", reply_markup=kb.admin_main_menu())
+    # Надсилаємо лише тому адміну, який натиснув кнопку
+    if not await send_backup(bot, [message.from_user.id], "(на запит)"):
+        await message.answer("⚠️ Не вдалось надіслати бекап. Спробуй ще раз пізніше.")
 
 
 # ---------- ПЕРЕГЛЯД ВСІХ ЗАПИСІВ ----------

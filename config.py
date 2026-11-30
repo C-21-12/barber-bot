@@ -58,3 +58,17 @@ BROADCAST_DELAY = float(os.getenv("BROADCAST_DELAY", "0.05"))
 
 # --- ЗА СКІЛЬКИ ГОДИН ДО ЗАПИСУ КЛІЄНТ ЩЕ МОЖЕ СКАСУВАТИ САМ ---
 CANCEL_DEADLINE_HOURS = int(os.getenv("CANCEL_DEADLINE_HOURS", "3"))
+
+# --- АВТОМАТИЧНИЙ БЕКАП БАЗИ ---
+# Щодня в цей час (за Києвом) бот надсилає адмінам файл бази в Telegram.
+BACKUP_HOUR = int(os.getenv("BACKUP_HOUR", "23"))
+BACKUP_MINUTE = int(os.getenv("BACKUP_MINUTE", "30"))
+
+# --- ОПЛАТА ---
+# Картинка з QR-кодом лежить поруч із bot.py.
+PAYMENT_QR_PATH = os.getenv("PAYMENT_QR_PATH", "payment_qr.jpg")
+# Реквізити, які бот показує під QR-кодом.
+PAYMENT_RECIPIENT = "ФОП Мірошник Віталій Сергійович"
+PAYMENT_IBAN = "UA173220010000026001380114331"
+PAYMENT_EDRPOU = "3850804053"
+PAYMENT_PURPOSE = "Оплата за стрижку"

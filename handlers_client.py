@@ -1,10 +1,13 @@
 # handlers_client.py
 # Всі дії, доступні звичайному клієнту: перегляд вільних вікон, запис, скасування.
 
+import logging
+import os
+
 from aiogram import Router, F, Bot
 from aiogram.filters import Command
 from aiogram.types import (
-    Message, CallbackQuery, KeyboardButton, ReplyKeyboardMarkup,
+    Message, CallbackQuery, KeyboardButton, ReplyKeyboardMarkup, FSInputFile,
 )
 
 import database as db
@@ -12,8 +15,15 @@ import keyboards as kb
 from config import (
     ADMIN_IDS, MAX_ACTIVE_BOOKINGS, CANCEL_DEADLINE_HOURS,
     WORK_SCHEDULE, SLOT_MINUTES,
+    PAYMENT_QR_PATH, PAYMENT_RECIPIENT, PAYMENT_IBAN, PAYMENT_EDRPOU, PAYMENT_PURPOSE,
 )
 from utils import esc, hours_until, parse_int
+
+logger = logging.getLogger(__name__)
+
+# Після першого надсилання Telegram повертає file_id картинки —
+# далі шлемо по ньому, щоб не завантажувати QR щоразу заново.
+_qr_file_id: str | None = None
 
 router = Router()
 # Цей роутер обробляє повідомлення ТІЛЬКИ від звичайних клієнтів (не адмінів)
@@ -67,7 +77,8 @@ async def client_help(message: Message):
         "ℹ️ <b>Як користуватись ботом</b>\n\n"
         "📅 <b>Записатись</b> — обери дату, потім вільний час і підтверди запис.\n"
         "🗒 <b>Мої записи</b> — подивитись або скасувати свій запис.\n"
-        "💈 <b>Ціна та графік</b> — актуальна вартість і години роботи.\n\n"
+        "💈 <b>Ціна та графік</b> — актуальна вартість і години роботи.\n"
+        "💳 <b>Оплата</b> — QR-код і реквізити для оплати.\n\n"
         f"Одночасно можна мати до {MAX_ACTIVE_BOOKINGS} активних записів.\n"
         f"Скасувати самостійно можна не пізніше ніж за {CANCEL_DEADLINE_HOURS} год до стрижки.\n"
         "Нагадування прийде за день і в день запису.",
@@ -353,6 +364,86 @@ async def client_cancel_booking(callback: CallbackQuery, bot: Bot):
                 f"Дата: {kb.format_date_human(date_str)}\n"
                 f"Час: {time_str}\n"
                 f"Слот знову вільний."
+            )
+        except Exception:
+            pass
+
+
+# ---------- ОПЛАТА ----------
+
+async def _payment_text() -> str:
+    price = await db.get_price()
+    return (
+        "💳 <b>Оплата стрижки</b>\n\n"
+        "Відскануй QR-код у застосунку банку або оплати за реквізитами:\n\n"
+        f"Отримувач: <b>{esc(PAYMENT_RECIPIENT)}</b>\n"
+        f"IBAN: <code>{esc(PAYMENT_IBAN)}</code>\n"
+        f"ЄДРПОУ: <code>{esc(PAYMENT_EDRPOU)}</code>\n"
+        f"Призначення платежу: <code>{esc(PAYMENT_PURPOSE)}</code>\n\n"
+        f"💰 Сума: <b>{price:.0f} грн</b>\n\n"
+        "<i>Натисни на IBAN чи призначення, щоб скопіювати.</i>\n"
+        "Після оплати натисни кнопку нижче 👇"
+    )
+
+
+@router.message(F.text == "💳 Оплата")
+async def client_payment(message: Message):
+    global _qr_file_id
+    text = await _payment_text()
+    markup = kb.payment_keyboard()
+
+    photo = _qr_file_id
+    if photo is None and os.path.exists(PAYMENT_QR_PATH):
+        photo = FSInputFile(PAYMENT_QR_PATH)
+
+    if photo is None:
+        # QR-картинки немає — реквізити все одно показуємо
+        logger.warning("Файл QR-коду не знайдено: %s", PAYMENT_QR_PATH)
+        await message.answer(text, reply_markup=markup)
+        return
+
+    try:
+        sent = await message.answer_photo(photo, caption=text, reply_markup=markup)
+        if sent.photo:
+            _qr_file_id = sent.photo[-1].file_id
+    except Exception:
+        logger.exception("Не вдалось надіслати QR-код")
+        _qr_file_id = None
+        await message.answer(text, reply_markup=markup)
+
+
+@router.callback_query(F.data == "client_paid")
+async def client_paid(callback: CallbackQuery, bot: Bot):
+    user = callback.from_user
+    # Прибираємо кнопку, щоб повідомлення барберу не дублювались від повторних натискань
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await callback.answer()
+    await callback.message.answer(
+        "Дякую! 🙏 Барбер перевірить надходження оплати.",
+        reply_markup=kb.client_main_menu()
+    )
+
+    bookings = await db.get_client_bookings(user.id)
+    if bookings:
+        _id, date_str, time_str = bookings[0]
+        booking_part = f"Найближчий запис: {kb.format_date_human(date_str)} о {time_str}"
+    else:
+        booking_part = "Активних записів у клієнта немає."
+    price = await db.get_price()
+    contact = kb.format_client_contact(user.full_name, user.username, user.id)
+
+    for admin_id in ADMIN_IDS:
+        try:
+            await bot.send_message(
+                admin_id,
+                f"💳 <b>Клієнт повідомив про оплату</b>\n"
+                f"Клієнт: {contact}\n"
+                f"{booking_part}\n"
+                f"Поточна ціна: {price:.0f} грн\n\n"
+                f"Перевір надходження в банку."
             )
         except Exception:
             pass

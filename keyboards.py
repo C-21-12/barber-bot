@@ -68,6 +68,7 @@ def client_main_menu() -> ReplyKeyboardMarkup:
         keyboard=[
             [KeyboardButton(text="📅 Записатись")],
             [KeyboardButton(text="🗒 Мої записи"), KeyboardButton(text="💈 Ціна та графік")],
+            [KeyboardButton(text="💳 Оплата")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Обери дію в меню 👇",
@@ -139,6 +140,12 @@ def client_cancel_confirm_keyboard(booking_id: int) -> InlineKeyboardMarkup:
     ]])
 
 
+def payment_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="✅ Я оплатив(ла)", callback_data="client_paid"),
+    ]])
+
+
 # ---------- АДМІНСЬКІ КЛАВІАТУРИ ----------
 
 def admin_main_menu() -> ReplyKeyboardMarkup:
@@ -148,6 +155,7 @@ def admin_main_menu() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="➕ Записати клієнта"), KeyboardButton(text="💰 Встановити ціну")],
             [KeyboardButton(text="🚫 Закрити день"), KeyboardButton(text="🔓 Відкрити день")],
             [KeyboardButton(text="🔒 Закрити слот"), KeyboardButton(text="📢 Розсилка")],
+            [KeyboardButton(text="📦 Бекап бази")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Обери дію в меню 👇",
