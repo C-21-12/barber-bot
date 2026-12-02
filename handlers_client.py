@@ -376,12 +376,12 @@ async def _payment_text() -> str:
     return (
         "💳 <b>Оплата стрижки</b>\n\n"
         "Відскануй QR-код у застосунку банку або оплати за реквізитами:\n\n"
-        f"Отримувач: <b>{esc(PAYMENT_RECIPIENT)}</b>\n"
+        f"Отримувач: <code>{esc(PAYMENT_RECIPIENT)}</code>\n"
         f"IBAN: <code>{esc(PAYMENT_IBAN)}</code>\n"
         f"ЄДРПОУ: <code>{esc(PAYMENT_EDRPOU)}</code>\n"
         f"Призначення платежу: <code>{esc(PAYMENT_PURPOSE)}</code>\n\n"
         f"💰 Сума: <b>{price:.0f} грн</b>\n\n"
-        "<i>Натисни на IBAN чи призначення, щоб скопіювати.</i>\n"
+        "<i>Натисни на будь-який реквізит, щоб скопіювати.</i>\n"
         "Після оплати натисни кнопку нижче 👇"
     )
 
